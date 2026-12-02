@@ -946,7 +946,7 @@ extension LibVanguardTestsRoot.InputHandlerTests {
       "git", "asp", "jav", "php", "car", "dot", "llm", "abc", "uni", "zer",
       "oll", "nvm", "mak", "udl", "yaz", "fin", "lin", "cur", "now", "man",
       "mkd", "lea", "ech", "ssh", "cat", "cc1", "cc2", "cms", "cd4", "whi",
-      "npm", "kil", "cla", "ope", "agy",
+      "npm", "kil", "cla", "ope", "agy", "bui",
     ]
     for word in testWords {
       resetSmartEnglishTestState()
@@ -967,7 +967,7 @@ extension LibVanguardTestsRoot.InputHandlerTests {
     for fullWord in [
       "notebook", "java", "cargo", "dotnet", "unicode", "zerotype", "ollama",
       "make", "yazi", "find", "link", "curl", "mkdir", "leak", "echo",
-      "which", "kill", "claude", "opencc", "facebook",
+      "which", "kill", "claude", "opencc", "facebook", "build",
     ] {
       resetSmartEnglishTestState()
       fullWord.map(\.description).forEach { _ = triageKey($0) }
@@ -1015,10 +1015,10 @@ extension LibVanguardTestsRoot.InputHandlerTests {
     // 使用者指定、不受一般收錄條件限制的例外。
     let userSpecifiedExceptions: Set<String> = [
       "vpn", "zoo", "cal", "fa",
-      "asp", "oll", "nvm", "cur", "cms", "cd4", "kil", "cla", "ope",
+      "asp", "oll", "nvm", "cur", "cms", "cd4", "kil", "cla", "ope", "bui",
     ]
     let words = SmartEnglishBuiltInWords.all
-    #expect(words.count == 1_120)
+    #expect(words.count == 1_121)
     for word in words {
       #expect(word.count >= 3 || word == "fa", "word=\(word)")
       #expect(
