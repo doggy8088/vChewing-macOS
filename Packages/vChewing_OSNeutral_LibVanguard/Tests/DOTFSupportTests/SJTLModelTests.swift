@@ -292,6 +292,26 @@ struct SJTLModelTests {
   }
 
   @Test
+  func testPrefixKVSharingMatchesScalar() throws {
+    #if canImport(Accelerate)
+      let key = String(repeating: "好嗎你好我他的是", count: 4)
+      let candidates = [
+        "你好嗎", "非常的新鮮", "我", "他", String(repeating: "我", count: 20),
+      ]
+      for name in ["synthetic-v1-f32.sjtl", "synthetic-v1-int8.sjtl", "synthetic-v6-int8.sjtl"] {
+        let model = try sjtlTestModel(name)
+        let fast = try model.llMany(key: key, candidates: candidates)
+        let slow = try model.llManyScalar(key: key, candidates: candidates)
+        #expect(fast.count == slow.count)
+        for (a, b) in zip(fast, slow) {
+          #expect(a.isFinite)
+          #expect(abs(a - b) <= 1e-4)
+        }
+      }
+    #endif
+  }
+
+  @Test
   func testAcceleratedMatchesScalar() throws {
     #if canImport(Accelerate)
       let items = try sjtlTSVRows("items.tsv", fields: 4)
