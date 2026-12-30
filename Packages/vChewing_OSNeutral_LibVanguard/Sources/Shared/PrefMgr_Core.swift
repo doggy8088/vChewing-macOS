@@ -146,6 +146,10 @@ public final class PrefMgr: PrefMgrProtocol, Sendable {
     _mixedAlphanumericalEnabled.store = store
     _mixedAlnumJudgeReadingsBySequentialRawKeyOrder.store = store
     _enableLatchedAlnumStateInMixedAlnumMode.store = store
+    _smartEnglishAutoSwitchEnabled.store = store
+    _smartEnglishAutoSwitchIdleTimeoutMS.store = store
+    _smartEnglishAutoSwitchErrorThreshold.store = store
+    _smartEnglishAutoSwitchCustomWords.store = store
     _furiousTypingEnabled4Pinyin.store = store
     _furiousTypingEnabled4Zhuyin.store = store
     _userPhrasesDatabaseBypassed.store = store
@@ -557,6 +561,18 @@ public final class PrefMgr: PrefMgrProtocol, Sendable {
 
   @AppProperty(userDef: .kEnableLatchedAlnumStateInMixedAlnumMode)
   public var enableLatchedAlnumStateInMixedAlnumMode: Bool
+
+  @AppProperty(userDef: .kSmartEnglishAutoSwitchEnabled)
+  public var smartEnglishAutoSwitchEnabled: Bool
+
+  @AppProperty(userDef: .kSmartEnglishAutoSwitchIdleTimeoutMS)
+  public var smartEnglishAutoSwitchIdleTimeoutMS: Int
+
+  @AppProperty(userDef: .kSmartEnglishAutoSwitchErrorThreshold)
+  public var smartEnglishAutoSwitchErrorThreshold: Int
+
+  @AppProperty(userDef: .kSmartEnglishAutoSwitchCustomWords)
+  public var smartEnglishAutoSwitchCustomWords: String
 
   @AppProperty(userDef: .kFuriousTypingEnabled4Pinyin)
   public var furiousTypingEnabled4Pinyin: Bool

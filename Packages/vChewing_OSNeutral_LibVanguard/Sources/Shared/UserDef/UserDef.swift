@@ -93,6 +93,10 @@ public enum UserDef: String, CaseIterable, Identifiable, Sendable {
   case kMixedAlphanumericalEnabled = "MixedAlphanumericalEnabled"
   case kMixedAlnumJudgeReadingsBySequentialRawKeyOrder = "MixedAlnumJudgeReadingsBySequentialRawKeyOrder"
   case kEnableLatchedAlnumStateInMixedAlnumMode = "EnableLatchedAlnumStateInMixedAlnumMode"
+  case kSmartEnglishAutoSwitchEnabled = "SmartEnglishAutoSwitchEnabled"
+  case kSmartEnglishAutoSwitchIdleTimeoutMS = "SmartEnglishAutoSwitchIdleTimeoutMS"
+  case kSmartEnglishAutoSwitchErrorThreshold = "SmartEnglishAutoSwitchErrorThreshold"
+  case kSmartEnglishAutoSwitchCustomWords = "SmartEnglishAutoSwitchCustomWords"
   case kFuriousTypingEnabled4Pinyin = "FuriousTypingEnabled4Pinyin"
   case kFuriousTypingEnabled4Zhuyin = "FuriousTypingEnabled4Zhuyin"
   case kCNS11643Enabled = "CNS11643Enabled"
@@ -776,6 +780,8 @@ extension UserDef {
     case .kSpaceKeyBehaviorAgainstICB: -1 ... 2
     case .kCandidateListTextSize: 12 ... 196
     case .kPopupCompositionBufferTextSize: 18 ... 40
+    case .kSmartEnglishAutoSwitchIdleTimeoutMS: 100 ... 3_000
+    case .kSmartEnglishAutoSwitchErrorThreshold: 3 ... 8
     default: nil
     }
   }
@@ -879,6 +885,10 @@ extension UserDef {
     case .kMixedAlphanumericalEnabled: return .bool(false)
     case .kMixedAlnumJudgeReadingsBySequentialRawKeyOrder: return .bool(true)
     case .kEnableLatchedAlnumStateInMixedAlnumMode: return .bool(false)
+    case .kSmartEnglishAutoSwitchEnabled: return .bool(true)
+    case .kSmartEnglishAutoSwitchIdleTimeoutMS: return .integer(500)
+    case .kSmartEnglishAutoSwitchErrorThreshold: return .integer(5)
+    case .kSmartEnglishAutoSwitchCustomWords: return .string("")
     case .kFuriousTypingEnabled4Pinyin: return .bool(true)
     case .kFuriousTypingEnabled4Zhuyin: return .bool(false)
     case .kCNS11643Enabled: return .bool(false)
@@ -1258,6 +1268,41 @@ extension UserDef {
         userDef: self,
         shortTitle: "i18n:UserDef.kEnableLatchedAlnumStateInMixedAlnumMode.shortTitle",
         description: "i18n:UserDef.kEnableLatchedAlnumStateInMixedAlnumMode.description"
+      )
+    case .kSmartEnglishAutoSwitchEnabled: return .init(
+        userDef: self,
+        shortTitle: "i18n:UserDef.kSmartEnglishAutoSwitchEnabled.shortTitle",
+        description: "i18n:UserDef.kSmartEnglishAutoSwitchEnabled.description"
+      )
+    case .kSmartEnglishAutoSwitchIdleTimeoutMS: return .init(
+        userDef: self,
+        shortTitle: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.shortTitle",
+        description: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.description",
+        options: [
+          300: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.option.300",
+          500: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.option.500",
+          800: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.option.800",
+          1_000: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.option.1000",
+          1_500: "i18n:UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.option.1500",
+        ]
+      )
+    case .kSmartEnglishAutoSwitchErrorThreshold: return .init(
+        userDef: self,
+        shortTitle: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.shortTitle",
+        description: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.description",
+        options: [
+          3: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.3",
+          4: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.4",
+          5: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.5",
+          6: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.6",
+          7: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.7",
+          8: "i18n:UserDef.kSmartEnglishAutoSwitchErrorThreshold.option.8",
+        ]
+      )
+    case .kSmartEnglishAutoSwitchCustomWords: return .init(
+        userDef: self,
+        shortTitle: "i18n:UserDef.kSmartEnglishAutoSwitchCustomWords.shortTitle",
+        description: "i18n:UserDef.kSmartEnglishAutoSwitchCustomWords.description"
       )
     case .kFuriousTypingEnabled4Pinyin: return .init(
         userDef: self, shortTitle: "i18n:UserDef.kFuriousTypingEnabled4Pinyin.shortTitle",
