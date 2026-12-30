@@ -38,6 +38,13 @@
         }
 
         Section {
+          UserDef.kSmartEnglishAutoSwitchEnabled.renderUI()
+          UserDef.kSmartEnglishAutoSwitchIdleTimeoutMS.renderUI()
+          UserDef.kSmartEnglishAutoSwitchErrorThreshold.renderUI()
+          UserDef.kSmartEnglishAutoSwitchCustomWords.renderUI()
+        }
+
+        Section {
           UserDef.kSpaceKeyBehaviorAgainstICB.renderUI()
           UserDef.kPreferredRevolverForceLevel.renderUI()
           UserDef.kEscToCleanInputBuffer.renderUI()

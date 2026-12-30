@@ -290,6 +290,23 @@ extension UserDefRenderableCocoa {
         comboBox.suggestions = CandidateKey.suggestions
         comboBox.stringValue = def.stringValueFromDefaultsStore()
         return comboBox
+      case .string where def == .kSmartEnglishAutoSwitchCustomWords:
+        let textField = AKTextField()
+        _ = textField.makeSimpleConstraint(.width, relation: .equal, value: 240)
+        // `AKTextField.intrinsicContentSize.width` 為 -1，會令 `detachFromAutoLayout` 退回 `fittingSize`；
+        // 故須同時給出 `==` 高度約束，讓 `makeManualRow` 讀到精確的 22pt 列高。
+        _ = textField.makeSimpleConstraint(.height, relation: .equal, value: 22)
+        textField.fixedHeight = 22
+        textField.font = NSFont.systemFont(ofSize: 12)
+        textField.stringValue = def.stringValueFromDefaultsStore()
+        if let cell = textField.cell {
+          // 經由 `NSCell` 設定單行捲動與結束編輯動作，維持 macOS 10.9 可編性（`NSTextField` 便捷屬性為 10.10+）。
+          cell.usesSingleLineMode = true
+          cell.isScrollable = true
+          cell.lineBreakMode = .byClipping
+          cell.sendsActionOnEndEditing = true
+        }
+        return textField
       case .bool where optionsLocalized.isEmpty:
         // 自繪核取方塊：macOS 26／27 之原生 `NSButton`／`NSSwitch` 於進視窗後會為每顆控制項
         // 建立 AttributeGraph 屬性（實測每顆約 34.5K AG），自繪者為 0（見 P387 之量測）。
@@ -452,11 +469,13 @@ extension UserDefRenderableCocoa {
   nonisolated(unsafe) static var popupProxyKey: UInt8 = 0
   nonisolated(unsafe) static var boolProxyKey: UInt8 = 0
   nonisolated(unsafe) static var comboProxyKey: UInt8 = 0
+  nonisolated(unsafe) static var textFieldProxyKey: UInt8 = 0
 
   /// 須於各面板之 `extraOps` 接完 target/action 後呼叫：安裝各控制項之偏好寫回代理。
   public func installPrefsProxyIfNeeded() {
     installBoolProxyIfNeeded()
     installComboProxyIfNeeded()
+    installTextFieldProxyIfNeeded()
   }
 
   /// 須於各面板之 `extraOps` 接完 target/action 後呼叫：那一層保留原動作，
@@ -491,6 +510,24 @@ extension UserDefRenderableCocoa {
     comboBox.action = #selector(TextPrefsActionProxy.commit(_:))
     objc_setAssociatedObject(
       comboBox, &UserDefRenderableCocoa.comboProxyKey, proxy, .OBJC_ASSOCIATION_RETAIN
+    )
+  }
+
+  /// 純文字欄位（`AKTextField`）之寫回代理：即時寫入注入儲存，並在結束編輯／送出時轉送既有 target/action。
+  public func installTextFieldProxyIfNeeded() {
+    guard let textField = currentControl as? AKTextField else { return }
+    guard !(textField.target is TextFieldPrefsActionProxy) else { return }
+    let proxy = TextFieldPrefsActionProxy(
+      userDef: def,
+      originalTarget: textField.target,
+      originalAction: textField.action,
+      textField: textField
+    )
+    textField.delegate = proxy
+    textField.target = proxy
+    textField.action = #selector(TextFieldPrefsActionProxy.commit(_:))
+    objc_setAssociatedObject(
+      textField, &UserDefRenderableCocoa.textFieldProxyKey, proxy, .OBJC_ASSOCIATION_RETAIN
     )
   }
 }
@@ -621,6 +658,74 @@ final class TextPrefsActionProxy: NSObject {
   private weak var originalTarget: AnyObject?
   private let originalAction: Selector?
   private weak var comboBox: AKComboBox?
+}
+
+// MARK: - TextFieldPrefsActionProxy
+
+/// 純字串偏好（`AKTextField`）之寫回代理：編輯中即時寫入可注入之 `OSUtils.defaultsStore`，
+/// 結束編輯或按 Enter 時轉送既有 target/action；外部改寫（JSON 匯入、重設）則以通知被動同步。
+final class TextFieldPrefsActionProxy: NSObject, NSTextFieldDelegate {
+  // MARK: Lifecycle
+
+  init(
+    userDef: UserDef,
+    originalTarget: AnyObject?,
+    originalAction: Selector?,
+    textField: AKTextField
+  ) {
+    self.userDef = userDef
+    self.originalTarget = originalTarget
+    self.originalAction = originalAction
+    self.textField = textField
+    super.init()
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(defaultsDidChange(_:)),
+      name: UserDefaults.didChangeNotification,
+      object: nil
+    )
+  }
+
+  deinit {
+    NotificationCenter.default.removeObserver(self)
+  }
+
+  // MARK: Internal
+
+  @objc
+  func defaultsDidChange(_: Notification) {
+    guard let textField else { return }
+    let stored = userDef.stringValueFromDefaultsStore()
+    // 正在編輯時不覆寫欄位內容，避免每次擊鍵寫回觸發通知而打斷游標位置。
+    guard textField.currentEditor() == nil, textField.stringValue != stored else { return }
+    textField.stringValue = stored
+  }
+
+  func controlTextDidChange(_ obj: Notification) {
+    guard let textField = (obj.object as? AKTextField) ?? textField else { return }
+    OSUtils.defaultsStore.set(textField.stringValue, forKey: userDef.rawValue)
+  }
+
+  func controlTextDidEndEditing(_ obj: Notification) {
+    guard let textField = (obj.object as? AKTextField) ?? textField else { return }
+    OSUtils.defaultsStore.set(textField.stringValue, forKey: userDef.rawValue)
+  }
+
+  @objc
+  func commit(_ sender: NSControl) {
+    guard let textField = sender as? AKTextField else { return }
+    OSUtils.defaultsStore.set(textField.stringValue, forKey: userDef.rawValue)
+    if let originalAction {
+      NSApp.sendAction(originalAction, to: originalTarget, from: sender)
+    }
+  }
+
+  // MARK: Private
+
+  private let userDef: UserDef
+  private weak var originalTarget: AnyObject?
+  private let originalAction: Selector?
+  private weak var textField: AKTextField?
 }
 
 // MARK: - PopupPrefsActionProxy

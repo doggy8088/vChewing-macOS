@@ -231,6 +231,15 @@
                   width: 180
                 )
               }
+            case (.string, .kSmartEnglishAutoSwitchCustomWords):
+              HStack {
+                Text(LocalizedStringKey(metaData.shortTitle ?? ""))
+                Spacer()
+                TextField("", text: binding)
+                  .labelsHidden()
+                  .textFieldStyle(.roundedBorder)
+                  .frame(width: 240)
+              }
             case (.string, .kAlphanumericalKeyboardLayout):
               Picker(LocalizedStringKey(metaData.shortTitle ?? ""), selection: binding) {
                 ForEach(
