@@ -1187,6 +1187,13 @@ extension InputHandlerProtocol {
     inputting.textToCommit = textToCommit
     session.switchStatePreservingRerankOverlay(inputting, caller: #function, line: #line)
 
+    // 智慧中英自動切換：這個標點是在輸入鍵序列非空時敲進來的（例如 `https://` 的 `:`、
+    // 以 `<` 鍵輸入的「，」），記下此事並自序列移除該鍵——標點是正常輸入、不是誤鍵。
+    noteSmartEnglishTrailOwnedInsertion(
+      insertedKey: customPunctuation,
+      displayedCharacter: committableDisplayText(sansReading: true).last.map(String.init)
+    )
+
     // 從這一行之後開始，就是針對逐字選字模式的單獨處理。
     guard prefs.useSCPCTypingMode, isComposerOrCalligrapherEmpty else { return true }
 
@@ -1539,6 +1546,7 @@ extension InputHandlerProtocol {
 
     if assembler.cursor != 0 {
       assembler.cursor = 0
+      resetSmartEnglishKeyTrail()
       session.switchState(generateStateOfInputting())
     } else {
       errorCallback?("66D97F90")
@@ -1564,6 +1572,7 @@ extension InputHandlerProtocol {
 
     if assembler.cursor != assembler.length {
       assembler.cursor = assembler.length
+      resetSmartEnglishKeyTrail()
       session.switchState(generateStateOfInputting())
     } else {
       errorCallback?("9B69908E")
@@ -1673,6 +1682,10 @@ extension InputHandlerProtocol {
     guard let session = session else { return false }
     let state = session.state
     guard state.type == .ofInputting else { return false }
+    let cursorBefore = assembler.cursor
+    defer {
+      if assembler.cursor != cursorBefore { resetSmartEnglishKeyTrail() }
+    }
     // 注拼槽有未完成拼裝的讀音時，不受理無修飾前後方向鍵的游標移動：
     // 狂拼 copilot 窗可見 → 固化＋開正常選字窗＋同一事件導航高亮；否則 error 退回。
     if let handled = handlePendingReadingCursorKeys(input) { return handled }
@@ -1749,6 +1762,10 @@ extension InputHandlerProtocol {
     guard let session = session else { return false }
     let state = session.state
     guard state.type == .ofInputting else { return false }
+    let cursorBefore = assembler.cursor
+    defer {
+      if assembler.cursor != cursorBefore { resetSmartEnglishKeyTrail() }
+    }
     // 注拼槽有未完成拼裝的讀音時，不受理無修飾前後方向鍵的游標移動：
     // 狂拼 copilot 窗可見 → 固化＋開正常選字窗＋同一事件導航高亮；否則 error 退回。
     if let handled = handlePendingReadingCursorKeys(input) { return handled }
