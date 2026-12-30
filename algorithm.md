@@ -22,6 +22,7 @@
 - [打字管理器 LibVanguard 與輸入態械管理](#輸入態械osneutralassembly)
   - [KBEvent 轉換與分診](#kbevent-轉換與分診)
   - [IMEState 狀態與轉移](#imestate-狀態與轉移)
+  - [智慧中英輸入自動切換（Smart ZH-EN Auto-Switch）](#智慧中英輸入自動切換smart-zh-en-auto-switch)
 - [組句引擎：Homa（DAG 動態規劃）](#組句引擎homadag-動態規劃)
   - [資料模型](#資料模型)
   - [尋路演算法（PathFinder）](#演算法pathfinder)
@@ -98,6 +99,25 @@ LibVanguard 是可以在 Linux 系統下建置的 Swift Package，以一個比�
   - 特殊模式（標點、數字小鍵盤、日期巨集）。
 - 請以新增顯式狀態與轉移來擴展，不建議用旗標繞過既有流程。
 
+### 智慧中英輸入自動切換（Smart ZH-EN Auto-Switch）
+
+使用者常態停留於唯音的中文模式；唯音自行辨識「這串按鍵其實是英文」並就地轉為英文輸出，不必切換到 ABC 輸入法。實作見
+`Packages/vChewing_OSNeutral_LibVanguard/Sources/LibVanguard/InputHandler/` 下的
+`InputHandler_SmartEnglishAutoSwitch.swift`、`InputHandler_SmartEnglishTrailAnalyzer.swift`
+與 `InputHandler_SmartEnglishBuiltInWords.swift`；需求規格見倉根 `PRD.md`。
+
+- **輸入鍵序列（key trail）**：`InputHandler` 自上次組字內容被固化／遞交之後，逐一記錄使用者敲下的非九宮格可列印 ASCII 鍵（`smartEnglishContext.keyTrail` 與 O(1) 同步快取 `trailString`）。組字內容一旦遞交（`clear()`）、清空注拼槽（`clearComposerAndCalligrapher()`，含 `Esc`／`Option+BackSpace`／`Shift+BackSpace`）、游標移動（`handleBackward`/`Forward`/`Home`/`End`）或注拼槽於別處固化（惰性對帳 `reconcileSmartEnglishKeyTrail`），序列即重設；`keyTrail` 已空時按下一般 BackSpace 亦會同步自尾端修剪標點與大寫前綴歸屬。
+- **觸發**：皆只在 `.ofEmpty` / `.ofInputting` 狀態，核心閘門為 `typingMode == .bopomofoKeyblock`（自動排除拼音、雙拼、狂拼、狂注、磁帶，並排除中英混打與英數模式）：
+  - **Tab**：序列非空時無條件轉英，Tab 按鍵放行給客體（自動完成）。
+  - **Space**：序列被判定為「不合理的中文輸入順序」時轉英，並附帶一個半形空格（本拍空格由唯音消費）。
+  - **路徑／CLI 旗標前綴**：依 `SmartEnglishTrailAnalyzer` 的靜態鍵位表守衛——在 `.` 與 `/` 皆為韻母鍵的靜態排列（如大千、精業、偽精業）遇開頭兩鍵 `./`、`..`、`//`，以及在 `-` 為韻母鍵的靜態排列（如大千、倚天傳統、神通、偽精業）遇開頭 `--` 時立即轉英（零配置、不必等誤鍵門檻）；判定只看序列開頭，單按其中一鍵仍是正常注音。
+  - **內建／自訂英文單字與大小寫開頭詞**：序列**整段**（或連同緊鄰前方位於組字區尾端的 `leadingCapitalLetters`，如 `Docs`、`Git`、`The`）合併轉小寫後命中內建清單（`SmartEnglishBuiltInWords`，**897 字**，僅在大千排列 `.ofDachen` 啟用）或使用者自訂詞彙（`SmartEnglishAutoSwitchCustomWords`，快取 `Set<String>`，跨所有注音排列生效）時，於最後一鍵立即轉英（不附空格）。內建清單經前綴去重清理（移除 246 筆被更短前綴遮蔽的死條目，零重複、具 `minLength`/`maxLength` O(1) 早退），包含詞頻前 1000 名無遮蔽詞（310 字）、三字元技術詞與英語字根（550 字）、安全開發／CLI 詞彙（22 字，含 `docs`、`auth`、`bash`、`beta`、`brew`、`cert`、`demo`、`eval`、`host`、`http`、`impl`、`json`、`mock`、`null`、`nvim`、`pull`、`rust`、`spec`、`sudo`、`uuid`、`void`、`yarn`）及使用者指定特例（15 字：`vpn`、`zoo`、`cal`、`tea`、`fa`、`asp`、`oll`、`nvm`、`cur`、`cms`、`cd4`、`kil`、`cla`、`ope`、`bui`）。
+  - **連續誤鍵**：逐鍵累計新增的違規次數，達門檻（`SmartEnglishAutoSwitchErrorThreshold`，3–8、預設 5）時立即轉英（不附空格）；按 BackSpace（未轉英前）或成功成文即歸零。
+- **合理性分析**（`SmartEnglishTrailAnalyzer`）：統一以 `Tekkon.SyllableIndex.shared(parser:)` 進行 $O(1)$ 音節前綴查詢（取代每鍵配置 2,130 個字串的 `parser.allPossibleReadings`）。靜態排列（大千、倚天傳統、IBM、神通、精業、偽精業）透過 `NSLock` + `nonisolated(unsafe)` 快取 128 格 ASCII 鍵位表達成熱路徑零配置分析（零 Swift Concurrency 依賴，維持 Swift 5.10 / macOS 10.9 相容）；動態排列（大千26、倚天26、許氏、星光、劉氏）以單一 per-syllable `Tekkon.Composer` 比對前後四槽變化，正確處理狀態相依韻母、聲母齶化與大千26 同鍵雙擊切換。出現「無效鍵」「聲母槽破壞性覆寫（`cd` ＝ ㄏㄎ）」「槽位順序倒錯（`ls` ＝ ㄠㄋ）」「收尾音節既非合法音節亦非任何合法音節前綴（`vi` ＝ ㄒㄛ）」「死鍵（同鍵連按、槽位內容不變，如 `//` ＝ ㄥㄥ）」任一情形即計違規。
+- **標點／字母鍵不是誤鍵**：凡一鍵被 `handlePunctuation` 成功併入組字器，即由 `noteSmartEnglishTrailOwnedInsertion` 透過本拍 `lastRecordedTrailKey` 可靠移除（含別名標點鍵），不參與合理性分析、亦不計連續誤鍵（已計入者扣回）。游標位於組字區尾端時：標點將顯示字元登記進 `trailOwnedPunctuations` 供半形輸出保證使用；`_letter_X`（Shift+字母）於 `keyTrail` 為空時記入 `leadingCapitalLetters` 供大小寫開頭英文詞辨識（純大寫縮寫如 `API` 當拍不提早觸發詞表、不重複輸出）。
+- **英數暫存模式**：不離開唯音、不切換系統輸入法，也不改動 `isASCIIMode`；分診改以顯式列舉 `SmartEnglishModeOutcome`（`.handled(Bool)`／`.exitedByTimeout`）區分語意。可列印 ASCII（排除導航／功能保留鍵，保留 Space）原樣逐一遞交並標記 `hasCommittedEnglishSinceTrigger = true`；方向鍵、Home／End、翻頁鍵、Delete 與功能鍵一律刷新活動時間並回傳 `.handled(false)` 直接放行，絕不誤落入中文分診。BackSpace 放行給客體刪除，**僅在尚未續打新英文（`!hasCommittedEnglishSinceTrigger`）時**連續 3 次無修飾 BackSpace 才取消並還原觸發前的注拼槽與輸入鍵序列（同時重算 `analyzedViolationCount` 並歸零 `consecutiveTypingErrorCount`）；Enter／Esc 結束模式；閒置逾時（`SmartEnglishAutoSwitchIdleTimeoutMS`，預設 500 ms）以單調時鐘 `ProcessInfo.processInfo.systemUptime`（可注入 `uptimeProvider` 供決定性測試）計算，逾時回傳 `.exitedByTimeout` 使本拍按鍵照常以中文模式分診並記入序列。
+- **半形輸出保證**：游標位在組字區尾端（`assembler.cursor >= assembler.length`）時，轉英會自中文前綴尾端處理掉「其實出自同一批按鍵」的標點（`sanitizedChinesePrefixForSmartEnglish`）：先將尾端對應 `trailOwnedPunctuations` 的連續串就地改寫為半形（若序列已承擔則整段剔除避免重複）；其餘「半形對應字元仍存在於輸入鍵序列中」的尾端全形字元亦一併剔除。故 `https` 接續 `://` 恆輸出 `https://` 而非 `：://`；非序列自產且不具對應半形的中文標點一律保留。
+
 ---
 
 ## 組句引擎：Homa（DAG 動態規劃）
@@ -168,6 +188,14 @@ LexiconAssembly 對多個子語言模型進行匯整、去重、替換與增益�
 - POM（漸退記憶）亦以「Homa n-gram 統計來源」直接參與組句：`unigramsFor` 的注入路徑於 `kFetchSuggestionsFromPerceptionOverrideModel`（預設啟用）開啟時以 `perceptionsFor(headReading:)` 撈取記憶，僅將帶上下文（previous／anterior）者附加為 bigram／trigram gram（bare unigram 記憶不進引擎、由 LibVanguard 建議通道浮現）。讀音比對預設 `.exact`：查詢段帶聲調（具體讀音）時須與記憶逐字等值——避免「打『有』出『右』」類跨聲調錯位注入；查詢段不帶聲調（狂拼聲調桶代表鍵／前綴 partial）維持去聲調等值容錯。`.toneInsensitivePrefix` 則為全局去聲調等值、供狂拼建議查詢。另設注音錯位守衛：注音讀音記憶若「候選字數 ≠ head 讀音段數」（錯位髒資料，如「體式」誤記於單鍵 ㄕˊ 之下）一律不套用／不餵入。LibVanguard 的建議套用入口同樣受 `kFetchSuggestionsFromPerceptionOverrideModel` 把守。
 - 單音節與多音節的相對優先可藉由分數基準或「POM 所帶來的微幅增益」維持體感合理性，又避免壓制更長詞彙的組句。
 
+### 打字履歷（離線詞頻分析）
+
+- `kRecordTypingHistory`（預設關閉；設定位於「開發者專區」）開啟後，`SessionProtocol.commit(text:clearDisplayBeforeCommit:)` 會把每次「帶讀音」的遞交（即中文模式的組字結果）追加寫入一行 JSON：`{"ts":時間戳,"mode":"chs|cht","reading":"ㄘㄜˋ-ㄕˋ","text":"測試"}`。
+- 檔案為 `vChewing_typing-history.jsonl`，與漸退記憶模組資料同放在預設使用者資料目錄之下（Darwin 端由 `SessionHost.typingHistoryDataURL` 注入路徑；LibVanguard 端為 `TypingHistoryLogger`），供離線詞頻與選字策略分析。
+- **背景非同步 I/O**：`TypingHistoryLogger` 將 JSON 編碼與檔案追加移至專屬序列背景佇列 `DispatchQueue(label: "org.vChewing.TypingHistoryLogger", qos: .utility)`（macOS 10.9 退回無 QoS 建構子，不使用 Swift Concurrency，維持零 `libswift_Concurrency` 參考），佇列內重複使用單一快取 `JSONEncoder`，不阻塞主執行緒；並提供具自我死鎖防呆的 `flush()` 供單元測試與行程收尾同步等待。
+- 讀音欄位取自當前組字結果各節點（`assembler.assembledSentence`）的 keyArray 並以「-」相連；英數模式、標點符號服務、遞交空白鍵等不帶讀音者一律不記。寫入失敗僅於背景經非隔離日誌記錄、不干擾打字流程。
+- 與 POM 的差異：POM 只記「顯式覆寫某候選」且帶前後文語境的衰減統計；本記錄涵蓋每一次遞交、不帶語境亦不衰減，兩者可互補。
+
 ### 關聯詞語與符號輸出
 
 - 在特定條件（如結尾為標點、或 UI 提示）下，lxAssociates 會給出與當前輸出語境相關的下一步候選（含標點）。
@@ -220,6 +248,8 @@ LexiconAssembly 對多個子語言模型進行匯整、去重、替換與增益�
 
 ## 文件版本與更新紀錄
 
-- 文件版本：1.6
-- 最後更新：2026-09-06
-- 適用版本：vChewing 4.7.3 SP1（Build 4731）及之後的版本
+- 文件版本：1.8
+- 最後更新：2026-12-30
+- 適用版本：vChewing 5.2.5 及之後的版本
+- 1.8：補充智慧中英自動切換之 O(1) `SyllableIndex`／ASCII 查表與動態排列模擬、897 字去重詞表與自訂／大寫開頭詞、`--` 旗標、未續打前 3 連 BackSpace 還原守衛，以及打字履歷非同步序列佇列寫入與 `flush()`。
+- 1.7：新增「智慧中英輸入自動切換（Smart ZH-EN Auto-Switch）」一節（`PRD.md` 為其需求規格）。
