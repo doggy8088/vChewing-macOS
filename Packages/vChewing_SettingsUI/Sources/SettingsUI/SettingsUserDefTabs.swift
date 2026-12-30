@@ -73,6 +73,7 @@ public enum SettingsUserDefTabs {
     .kPopupCompositionBufferTextSize: [.tabCandidates],
     .kPreferredRevolverForceLevel: [.tabBehavior],
     .kReadingNarrationCoverage: [.tabGeneral],
+    .kRecordTypingHistory: [.tabDevZone],
     .kReducePOMLifetimeToNoMoreThan12Hours: [.tabDictionary],
     .kReflectBPMFVSInCompositionBuffer: [.tabBehavior],
     .kReplaceSymbolMenuNodeWithUserSuppliedData: [.tabDictionary],
